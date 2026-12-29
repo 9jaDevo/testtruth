@@ -1,0 +1,25 @@
+name: "testtruth"
+description: "Detect weak/vacuous/weakened Python tests and verify mutation survival in PRs"
+author: "Anjali Gupta"
+inputs:
+  paths:
+    description: "Test files or directories to inspect"
+    required: false
+    default: "tests"
+  format:
+    description: "Output format (text, markdown, github, json)"
+    required: false
+    default: "github"
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Install testtruth
+      shell: bash
+      run: pip install --no-deps "${{ github.action_path }}"
+    - name: Run TestTruth verification
+      shell: bash
+      run: testtruth check ${{ inputs.paths }} --format "${{ inputs.format }}"

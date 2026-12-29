@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "testtruth"
+version = "0.1.0"
+description = "Your tests passed. But would they catch a real bug? Python AST semantic test quality & controlled mutation verifier."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+  {name = "Anjali Gupta"}
+]
+keywords = ["testing", "mutation-testing", "ast", "code-review", "ci-cd", "qa", "ai-coding"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/anjalisrgi/testtruth"
+Repository = "https://github.com/anjalisrgi/testtruth"
+Issues = "https://github.com/anjalisrgi/testtruth/issues"
+
+[project.scripts]
+testtruth = "testtruth.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
