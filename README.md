@@ -48,10 +48,10 @@ Engineering docs: [Architecture](docs/architecture.md) · [ADRs](docs/design-dec
 
 ## Quick Start
 
-*(PyPI package name: `testtruth` via [publish.yml](.github/workflows/publish.yml))*
-
 ```bash
-pip install git+https://github.com/anjalisrgi/testtruth.git
+pip install testtruth
+
+# Or install from GitHub: pip install git+https://github.com/anjalisrgi/testtruth.git
 
 # 1. Inspect existing Python tests for weak/vacuous/skipped/over-mocked assertions
 testtruth check tests/ --format markdown
