@@ -9,7 +9,7 @@ from pathlib import Path
 
 from testtruth._version import __version__
 from testtruth.analyzer import analyze_paths
-from testtruth.diff_check import diff_test_files
+from testtruth.diff_check import diff_git_revision, diff_test_files
 from testtruth.models import TestTruthReport
 from testtruth.mutator import run_mutation_verification
 from testtruth.reporter import (
@@ -87,16 +87,19 @@ def main(argv: list[str] | None = None) -> int:
     p_chk.add_argument("--format", choices=("text", "json", "markdown", "github"), default="text")
     p_chk.add_argument("--html", type=Path, default=None)
 
-    p_diff = sub.add_parser("diff", help="Detect deleted or weakened assertions between two test files.")
-    p_diff.add_argument("old_file", type=Path)
-    p_diff.add_argument("new_file", type=Path)
+    p_diff = sub.add_parser("diff", help="Detect deleted/weakened assertions and skips between files or git refs.")
+    p_diff.add_argument("old_file", type=Path, nargs="?", default=None)
+    p_diff.add_argument("new_file", type=Path, nargs="?", default=None)
+    p_diff.add_argument("--git-ref", default=None, help="Compare working tree tests against a git revision (e.g. HEAD~1).")
+    p_diff.add_argument("--repo-root", type=Path, default=Path("."))
     p_diff.add_argument("--format", choices=("text", "json", "markdown", "github"), default="text")
     p_diff.add_argument("--html", type=Path, default=None)
 
     p_mut = sub.add_parser("mutate", help="Run controlled AST mutations to verify tests actually catch real bugs.")
     p_mut.add_argument("--root", type=Path, default=Path("."))
     p_mut.add_argument("--src", type=Path, required=True, help="Target Python module under test.")
-    p_mut.add_argument("--tests", type=Path, required=True, help="Unittest file or test directory.")
+    p_mut.add_argument("--tests", type=Path, required=True, help="Unittest or pytest file/directory.")
+    p_mut.add_argument("--runner", choices=("unittest", "pytest"), default="unittest")
     p_mut.add_argument("--max-mutants", type=int, default=30)
     p_mut.add_argument("--format", choices=("text", "json", "markdown", "github"), default="text")
     p_mut.add_argument("--html", type=Path, default=None)
@@ -111,7 +114,12 @@ def main(argv: list[str] | None = None) -> int:
         return _emit(report, args.format, args.html)
 
     if args.command == "diff":
-        findings = diff_test_files(args.old_file, args.new_file)
+        if args.git_ref:
+            findings = diff_git_revision(args.repo_root, git_ref=args.git_ref)
+        elif args.old_file is not None and args.new_file is not None:
+            findings = diff_test_files(args.old_file, args.new_file)
+        else:
+            parser.error("Provide <old_file> <new_file> or --git-ref <rev>.")
         rep = TestTruthReport(
             scanned_files=2,
             scanned_tests=0,
@@ -122,7 +130,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "mutate":
         m_rep = run_mutation_verification(
-            args.root, args.src, args.tests, max_mutants=args.max_mutants
+            args.root,
+            args.src,
+            args.tests,
+            max_mutants=args.max_mutants,
+            runner=args.runner,
         )
         rep = TestTruthReport(
             scanned_files=1,

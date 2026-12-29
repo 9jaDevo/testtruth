@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+import subprocess
 
 from testtruth.models import TestFinding
 
@@ -49,6 +50,27 @@ def _collect_test_signatures(source: str, filename: str) -> dict[str, list[tuple
                     entries.append((sub.lineno, rank, f"{attr}(...)"))
             out[node.name] = entries
     return out
+
+
+def _collect_skips(source: str, filename: str) -> dict[str, tuple[int, str]]:
+    """Collect skip/xfail decorators or runtime skips per test function."""
+    tree = ast.parse(source, filename=filename)
+    skips: dict[str, tuple[int, str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            for dec in node.decorator_list:
+                txt = ast.unparse(dec)
+                if any(k in txt.lower() for k in ("skip", "xfail")):
+                    skips[node.name] = (dec.lineno, txt)
+                    break
+            if node.name not in skips:
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Call):
+                        ct = ast.unparse(sub.func)
+                        if "pytest.skip" in ct or "skipTest" in ct:
+                            skips[node.name] = (sub.lineno, ct)
+                            break
+    return skips
 
 
 def diff_test_sources(
@@ -113,6 +135,58 @@ def diff_test_sources(
                     )
                 )
 
+    old_skips = _collect_skips(old_source, f"{file_path}@before")
+    new_skips = _collect_skips(new_source, f"{file_path}@after")
+    for test_name, (ln, label) in new_skips.items():
+        if test_name not in old_skips:
+            findings.append(
+                TestFinding(
+                    code="TT103",
+                    severity="medium",
+                    category="skip_added_in_diff",
+                    file_path=file_path,
+                    line=ln,
+                    test_name=test_name,
+                    message=f"New unconditional skip/xfail added to '{test_name}': {label}",
+                    suggestion="Avoid disabling existing verification in bug-fix PRs.",
+                )
+            )
+
+    return findings
+
+
+def diff_git_revision(repo_root: Path, git_ref: str = "HEAD~1") -> list[TestFinding]:
+    """Compare modified Python test files in ``repo_root`` against ``git_ref``."""
+    proc = subprocess.run(
+        ["git", "diff", "--name-only", git_ref, "--", "*test_*.py"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"git diff failed for ref {git_ref!r}: {proc.stderr.strip()}")
+
+    findings: list[TestFinding] = []
+    for rel in [line.strip() for line in proc.stdout.splitlines() if line.strip()]:
+        cand_path = repo_root / rel
+        if not cand_path.exists():
+            continue
+        show = subprocess.run(
+            ["git", "show", f"{git_ref}:{rel}"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        old_src = show.stdout if show.returncode == 0 else ""
+        findings.extend(
+            diff_test_sources(old_src, cand_path.read_text(encoding="utf-8"), file_path=rel)
+        )
     return findings
 
 

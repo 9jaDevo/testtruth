@@ -106,6 +106,7 @@ def run_mutation_verification(
     test_target: Path,
     *,
     max_mutants: int = 30,
+    runner: str = "unittest",
 ) -> MutationReport:
     """Copy ``project_root`` to an isolated temp dir, mutate ``target_source``, and run tests."""
     rel_src = target_source.resolve().relative_to(project_root.resolve())
@@ -118,19 +119,25 @@ def run_mutation_verification(
         work_test = work / rel_test
 
         def _run_suite() -> tuple[bool, str]:
-            cmd = [sys.executable, "-m", "unittest", str(work_test)]
-            if rel_test.is_dir():
-                cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(work_test)]
-            proc = subprocess.run(
-                cmd,
-                cwd=str(work),
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=15,
-            )
-            return proc.returncode == 0, (proc.stderr or proc.stdout).strip()
+            if runner == "pytest":
+                cmd = [sys.executable, "-B", "-m", "pytest", "-q", str(work_test)]
+            else:
+                cmd = [sys.executable, "-B", "-m", "unittest", str(work_test)]
+                if rel_test.is_dir():
+                    cmd = [sys.executable, "-B", "-m", "unittest", "discover", "-s", str(work_test)]
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(work),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=10,
+                )
+                return proc.returncode == 0, (proc.stderr or proc.stdout).strip()
+            except subprocess.TimeoutExpired:
+                return False, "Timeout (mutant induced infinite loop / hang)"
 
         baseline_ok, base_out = _run_suite()
         if not baseline_ok:

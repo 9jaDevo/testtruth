@@ -1,0 +1,123 @@
+{
+  "experiment": "50_passing_synthetic_tests_audit",
+  "total_tests": 50,
+  "unittest_passed": true,
+  "static_high_findings": 55,
+  "static_total_findings": 55,
+  "mutants_total": 12,
+  "mutants_killed": 1,
+  "mutants_survived": 11,
+  "mutation_score_pct": 8.33,
+  "escaped_examples": [
+    {
+      "mutant_id": "MUT-002",
+      "source_file": "billing_sut.py",
+      "line": 2,
+      "mutation_kind": "compare (<= -> <)",
+      "original_code": "if order_amount <= 0:",
+      "mutated_code": "<= -> <",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-003",
+      "source_file": "billing_sut.py",
+      "line": 3,
+      "mutation_kind": "return_amount (amount -> 1)",
+      "original_code": "return {\"status\": \"INVALID\", \"amount\": 0}",
+      "mutated_code": "amount: 1",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-004",
+      "source_file": "billing_sut.py",
+      "line": 5,
+      "mutation_kind": "binop (- -> +)",
+      "original_code": "payout = order_amount - effective_fee",
+      "mutated_code": "payout = order_amount + effective_fee",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-005",
+      "source_file": "billing_sut.py",
+      "line": 6,
+      "mutation_kind": "compare (< -> <=)",
+      "original_code": "if payout < 0:",
+      "mutated_code": "< -> <=",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-006",
+      "source_file": "billing_sut.py",
+      "line": 7,
+      "mutation_kind": "return_amount (amount -> 1)",
+      "original_code": "return {\"status\": \"REJECTED\", \"amount\": 0}",
+      "mutated_code": "amount: 1",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-007",
+      "source_file": "billing_sut.py",
+      "line": 13,
+      "mutation_kind": "binop (- -> +)",
+      "original_code": "return price - (price * pct // 100)",
+      "mutated_code": "return price + price * pct // 100",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-008",
+      "source_file": "billing_sut.py",
+      "line": 11,
+      "mutation_kind": "compare (< -> <=)",
+      "original_code": "if pct < 0 or pct > 100:",
+      "mutated_code": "< -> <=",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-009",
+      "source_file": "billing_sut.py",
+      "line": 11,
+      "mutation_kind": "compare (> -> >=)",
+      "original_code": "if pct < 0 or pct > 100:",
+      "mutated_code": "> -> >=",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-010",
+      "source_file": "billing_sut.py",
+      "line": 11,
+      "mutation_kind": "const (100 -> 1)",
+      "original_code": "if pct < 0 or pct > 100:",
+      "mutated_code": "100 -> 1",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-011",
+      "source_file": "billing_sut.py",
+      "line": 13,
+      "mutation_kind": "binop (* -> //)",
+      "original_code": "return price - (price * pct // 100)",
+      "mutated_code": "return price - price * pct // 100",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    },
+    {
+      "mutant_id": "MUT-012",
+      "source_file": "billing_sut.py",
+      "line": 13,
+      "mutation_kind": "const (100 -> 1)",
+      "original_code": "return price - (price * pct // 100)",
+      "mutated_code": "100 -> 1",
+      "killed": false,
+      "detail": "SURVIVED: tests still passed despite injected bug!"
+    }
+  ]
+}

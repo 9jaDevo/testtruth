@@ -2,7 +2,7 @@
 
 from testtruth._version import __version__
 from testtruth.analyzer import analyze_paths, analyze_source
-from testtruth.diff_check import diff_test_files, diff_test_sources
+from testtruth.diff_check import diff_git_revision, diff_test_files, diff_test_sources
 from testtruth.models import MutantOutcome, MutationReport, TestFinding, TestTruthReport
 from testtruth.mutator import run_mutation_verification
 from testtruth.reporter import (
@@ -20,6 +20,7 @@ __all__ = [
     "__version__",
     "analyze_paths",
     "analyze_source",
+    "diff_git_revision",
     "diff_test_files",
     "diff_test_sources",
     "format_github_annotations",

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- **Git Revision Diff Checker (`testtruth diff --git-ref HEAD~1`)** & **`TT103`** detection for new unconditional skips/xfails introduced in PR diffs (`diff_check.py`, `cli.py`).
+- **`--runner pytest` option** and `-B` bytecode isolation + infinite-loop timeout resilience in `run_mutation_verification()` (`mutator.py`).
+- **50-Test Passing vs Bug-Catching Experiment (`benchmarks/run_50_test_experiment.py`)**: reproducible experiment demonstrating 50 passing tests with only 8.33% (`1/12`) controlled mutation detection.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

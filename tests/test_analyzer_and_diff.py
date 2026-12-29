@@ -91,6 +91,29 @@ def test_refund_api():
         self.assertIn("TT101", codes)  # 2 assertions -> 1
         self.assertIn("TT102", codes)  # == 200 weakened to < 500
 
+    def test_diff_detects_added_skip_tt103_and_git_ref_diff(self) -> None:
+        import subprocess
+        import tempfile
+        from testtruth.diff_check import diff_git_revision
+
+        before = "def test_ok():\n    x = 1\n    assert x == 1\n"
+        after = "import unittest\n@unittest.skip('later')\ndef test_ok():\n    x = 1\n    assert x == 1\n"
+        codes = {d.code for d in diff_test_sources(before, after, file_path="test_skip.py")}
+        self.assertIn("TT103", codes)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-b", "main"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=str(root), check=True, capture_output=True)
+            tf = root / "test_sample.py"
+            tf.write_text("def test_v():\n    assert 10 == 10\n", encoding="utf-8")
+            subprocess.run(["git", "add", "test_sample.py"], cwd=str(root), check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "base"], cwd=str(root), check=True, capture_output=True)
+            tf.write_text("def test_v():\n    x = 10\n    assert x is not None\n", encoding="utf-8")
+            git_findings = diff_git_revision(root, "HEAD")
+            self.assertTrue(any(f.code == "TT102" for f in git_findings))
+
 
 if __name__ == "__main__":
     unittest.main()

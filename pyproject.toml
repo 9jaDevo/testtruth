@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "testtruth"
-version = "0.1.0"
+version = "0.2.0"
 description = "Your tests passed. But would they catch a real bug? Python AST semantic test quality & controlled mutation verifier."
 readme = "README.md"
 license = {text = "MIT"}

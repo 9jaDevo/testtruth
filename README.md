@@ -30,6 +30,8 @@ Observed locally on Python 3.12 (`refund_service.py`):
 | Weak AI-style suite (`is not None`, `!= "ERROR"`, `assert True`) | **PASSED (2/2)** | `2` High (`TT002`, `TT003`) | **0.00% (`0/6`)** | `6/6` escaped (`payout = order_amount + fee`, `amount -> 1`, boundary flips) |
 | Strong business-invariant suite (`== "SUCCESS"`, `== 4900`, bounds) | **PASSED (2/2)** | `0` (`PASS`) | **100.00% (`6/6`)** | `0` escaped |
 
+In [`benchmarks/run_50_test_experiment.py`](benchmarks/run_50_test_experiment.py), a 50-test suite modeled after permissive AI-generated tests passed `unittest` (`50/50`), triggered `55` TestTruth AST findings, and caught only **1 / 12 (`8.33%`)** controlled AST mutations.
+
 ## Architecture
 
 ```mermaid
@@ -52,14 +54,16 @@ pip install git+https://github.com/anjalisrgi/testtruth.git
 # 1. Inspect existing Python tests for weak/vacuous/skipped/over-mocked assertions
 testtruth check tests/ --format markdown
 
-# 2. Catch deleted or weakened assertions between baseline and PR test files
+# 2. Catch deleted/weakened assertions or newly added skips against git history or files
 testtruth diff baseline/test_api.py candidate/test_api.py --format github
+testtruth diff --git-ref HEAD~1 --format markdown
 
-# 3. Verify whether tests actually catch injected bugs in an isolated copy
-testtruth mutate --root . --src src/app/billing.py --tests tests/test_billing.py
+# 3. Verify whether tests actually catch injected bugs in an isolated copy (`unittest` or `pytest`)
+testtruth mutate --root . --src src/app/billing.py --tests tests/test_billing.py --runner unittest
 
-# 4. Run the offline side-by-side demonstration + HTML report
+# 4. Run the offline side-by-side demonstration + 50-test synthetic experiment
 testtruth demo --html testtruth_report.html
+python benchmarks/run_50_test_experiment.py
 ```
 
 ## Inline False-Positive Suppression
