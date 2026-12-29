@@ -48,6 +48,8 @@ Engineering docs: [Architecture](docs/architecture.md) · [ADRs](docs/design-dec
 
 ## Quick Start
 
+*(PyPI package name: `testtruth` via [publish.yml](.github/workflows/publish.yml))*
+
 ```bash
 pip install git+https://github.com/anjalisrgi/testtruth.git
 
