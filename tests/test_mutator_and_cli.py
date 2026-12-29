@@ -53,6 +53,50 @@ class TestMutatorAndCLI(unittest.TestCase):
             self.assertEqual(strong_rep.survived_mutants, 0)
             self.assertEqual(strong_rep.mutation_score_pct, 100.0)
 
+    def test_boolean_and_negation_mutants_survive_weak_and_die_on_strong(self) -> None:
+        cases = [
+            (
+                "def allowed(a, b):\n    return a and b\n",
+                "from sut import allowed\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n        self.assertTrue(allowed(True, True))\n",
+                "from sut import allowed\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        self.assertTrue(allowed(True, True))\n"
+                "        self.assertFalse(allowed(True, False))\n",
+                "boolop (and -> or)",
+            ),
+            (
+                "def blocked(x):\n    return not x\n",
+                "from sut import blocked\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n        self.assertIsInstance(blocked(True), bool)\n",
+                "from sut import blocked\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_ok(self):\n"
+                "        self.assertFalse(blocked(True))\n"
+                "        self.assertTrue(blocked(False))\n",
+                "unaryop (not x -> x)",
+            ),
+        ]
+        for source, weak, strong, kind in cases:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                sut = root / "sut.py"
+                sut.write_text(source, encoding="utf-8")
+                for name, body, survived in (
+                    ("test_weak.py", weak, 1),
+                    ("test_strong.py", strong, 0),
+                ):
+                    test_file = root / name
+                    test_file.write_text("import unittest\n" + body, encoding="utf-8")
+                    rep = run_mutation_verification(root, sut, test_file, max_mutants=10)
+                    self.assertEqual(rep.total_mutants, 1, kind)
+                    self.assertEqual(rep.survived_mutants, survived, kind)
+                    if survived:
+                        self.assertEqual(rep.escaped_examples[0].mutation_kind, kind)
+
     def test_cli_check_diff_and_demo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             f1 = Path(tmp) / "test_old.py"

@@ -18,6 +18,11 @@ _BINOP_SWAPS: tuple[tuple[type[ast.operator], type[ast.operator], str], ...] = (
     (ast.Mult, ast.FloorDiv, "* -> //"),
 )
 
+_BOOLOP_SWAPS: tuple[tuple[type[ast.boolop], type[ast.boolop], str], ...] = (
+    (ast.And, ast.Or, "and -> or"),
+    (ast.Or, ast.And, "or -> and"),
+)
+
 _CMPOP_SWAPS: tuple[tuple[type[ast.cmpop], type[ast.cmpop], str], ...] = (
     (ast.Eq, ast.NotEq, "== -> !="),
     (ast.NotEq, ast.Eq, "!= -> =="),
@@ -54,6 +59,42 @@ def _generate_mutated_sources(source: str, filename: str, max_mutants: int) -> l
                     mut_src = ast.unparse(mut_tree) + "\n"
                     mutants.append((lineno, f"binop ({label})", orig_line, mut_src.splitlines()[lineno - 1].strip() if lineno <= len(mut_src.splitlines()) else label, mut_src))
                     break
+
+        elif isinstance(node, ast.BoolOp):
+            for src_t, dst_t, label in _BOOLOP_SWAPS:
+                if isinstance(node.op, src_t):
+                    mut_tree = copy.deepcopy(tree)
+                    for cand in ast.walk(mut_tree):
+                        if isinstance(cand, ast.BoolOp) and getattr(cand, "lineno", 0) == lineno and getattr(cand, "col_offset", -1) == node.col_offset:
+                            cand.op = dst_t()
+                            break
+                    ast.fix_missing_locations(mut_tree)
+                    mut_src = ast.unparse(mut_tree) + "\n"
+                    mutants.append((lineno, f"boolop ({label})", orig_line, label, mut_src))
+                    break
+
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            mut_tree = copy.deepcopy(tree)
+
+            class _DropNot(ast.NodeTransformer):
+                def __init__(self, target_lineno: int, target_col: int) -> None:
+                    self.target_lineno = target_lineno
+                    self.target_col = target_col
+
+                def visit_UnaryOp(self, cand: ast.UnaryOp) -> ast.expr:
+                    self.generic_visit(cand)
+                    if (
+                        isinstance(cand.op, ast.Not)
+                        and getattr(cand, "lineno", 0) == self.target_lineno
+                        and getattr(cand, "col_offset", -1) == self.target_col
+                    ):
+                        return cand.operand
+                    return cand
+
+            mut_tree = _DropNot(lineno, node.col_offset).visit(mut_tree)
+            ast.fix_missing_locations(mut_tree)
+            mut_src = ast.unparse(mut_tree) + "\n"
+            mutants.append((lineno, "unaryop (not x -> x)", orig_line, "not x -> x", mut_src))
 
         elif isinstance(node, ast.Compare) and len(node.ops) == 1:
             for src_t, dst_t, label in _CMPOP_SWAPS:
