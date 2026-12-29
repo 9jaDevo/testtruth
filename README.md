@@ -1,0 +1,92 @@
+# testtruth
+
+[![CI](https://github.com/anjalisrgi/testtruth/actions/workflows/ci.yml/badge.svg)](https://github.com/anjalisrgi/testtruth/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Your tests passed. But would they catch a real bug?**
+
+Zero-dependency Python AST semantic test quality analyzer, PR assertion-weakening diff checker, and controlled mutation verifier (`testtruth`).
+
+## Why `testtruth`?
+
+AI coding assistants can generate tests that pass `unittest` / `pytest` cleanly while verifying almost nothing:
+
+```python
+def test_refund():
+    result = process_refund(5000, 100)
+    assert result is not None  # Passes even if refund returns amount=1!
+```
+
+Or weaken an existing PR assertion from exact `== 200` to `< 500` so `400`/`404` responses silently pass CI.
+
+`testtruth` detects these quality gaps statically via Python AST, checks before-vs-after diffs for deleted or weakened assertions, and runs isolated controlled bug mutations to show **exact defects that survived**.
+
+## Measured Demo Comparison (`testtruth demo`)
+
+Observed locally on Python 3.12 (`refund_service.py`):
+
+| Test Suite | `unittest` Result | Static Findings | Controlled Mutations Killed | Escaped Defects |
+|---|---|---|---|---|
+| Weak AI-style suite (`is not None`, `!= "ERROR"`, `assert True`) | **PASSED (2/2)** | `2` High (`TT002`, `TT003`) | **0.00% (`0/6`)** | `6/6` escaped (`payout = order_amount + fee`, `amount -> 1`, boundary flips) |
+| Strong business-invariant suite (`== "SUCCESS"`, `== 4900`, bounds) | **PASSED (2/2)** | `0` (`PASS`) | **100.00% (`6/6`)** | `0` escaped |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    T["Test Files & PR Diffs"] --> ANA["analyzer.py (TT001-TT007 AST Rules & Explained Suppressions)"]
+    T --> DIF["diff_check.py (TT101 Deleted / TT102 Weakened Assertions)"]
+    SUT["Target Python Module"] --> MUT["mutator.py (Isolated Temp Copy + Controlled AST Mutants)"]
+    ANA --> RPT["reporter.py (Text / Markdown / GitHub Annotations / HTML)"]
+    DIF --> RPT
+    MUT --> RPT
+```
+
+Engineering docs: [Architecture](docs/architecture.md) · [ADRs](docs/design-decisions.md) · [Diagnostic Rules](docs/failure-modes.md) · [Methodology](docs/benchmark-methodology.md) · [Limitations](docs/limitations.md) · [Release Policy](docs/release-policy.md) · [Sample HTML Report](docs/testtruth_demo.html) · [Contributing](CONTRIBUTING.md)
+
+## Quick Start
+
+```bash
+pip install git+https://github.com/anjalisrgi/testtruth.git
+
+# 1. Inspect existing Python tests for weak/vacuous/skipped/over-mocked assertions
+testtruth check tests/ --format markdown
+
+# 2. Catch deleted or weakened assertions between baseline and PR test files
+testtruth diff baseline/test_api.py candidate/test_api.py --format github
+
+# 3. Verify whether tests actually catch injected bugs in an isolated copy
+testtruth mutate --root . --src src/app/billing.py --tests tests/test_billing.py
+
+# 4. Run the offline side-by-side demonstration + HTML report
+testtruth demo --html testtruth_report.html
+```
+
+## Inline False-Positive Suppression
+
+When a weak check is intentional, require an explicit explanation:
+
+```python
+assert result is not None  # testtruth: ignore[TT002] - deliberate import smoke test
+```
+
+Unexplained `# testtruth: ignore[...]` tags remain active findings.
+
+## GitHub Actions
+
+```yaml
+- uses: anjalisrgi/testtruth@v0.1.0
+  with:
+    paths: tests
+    format: github
+```
+
+## Tests
+
+```bash
+python -X warn_default_encoding -W error::EncodingWarning -W error::ResourceWarning -m unittest discover -s tests -v
+```
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
