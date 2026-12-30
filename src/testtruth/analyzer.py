@@ -35,6 +35,34 @@ def _node_dump(node: ast.AST) -> str:
     return ast.dump(node, annotate_fields=True, include_attributes=False)
 
 
+def _is_shallow_check(test: ast.expr) -> bool:
+    """A useful precondition, but weak as the only evidence for a test."""
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return False
+
+    left, op, right = test.left, test.ops[0], test.comparators[0]
+    if isinstance(op, ast.Gt) and isinstance(right, ast.Constant) and right.value == 0:
+        call, names = left, ("len",)
+    elif isinstance(op, ast.In) and isinstance(left, ast.Constant) and isinstance(left.value, str):
+        call, names = right, ("str", "repr")
+        if (
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and call.func.attr in ("lower", "upper", "casefold")
+            and not call.args and not call.keywords
+        ):
+            call = call.func.value
+    else:
+        return False
+    return (
+        isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id in names
+        and len(call.args) == 1
+        and not call.keywords
+    )
+
+
 def _is_weak_assert(stmt: ast.Assert) -> tuple[bool, str]:
     test = stmt.test
     # Vacuous literal: assert True / assert 1
@@ -181,10 +209,14 @@ def analyze_source(source: str, file_path: str = "<string>") -> tuple[int, list[
 
         real_asserts = 0
         weak_asserts = 0
+        pending: list[TestFinding] = []
 
         for sub in ast.walk(node):
             if isinstance(sub, ast.Assert):
                 is_weak, kind = _is_weak_assert(sub)
+                shallow = _is_shallow_check(sub.test)
+                if shallow:
+                    is_weak, kind = True, "TT002"
                 if is_weak:
                     weak_asserts += 1
                     msg = (
@@ -192,18 +224,20 @@ def analyze_source(source: str, file_path: str = "<string>") -> tuple[int, list[
                         if kind == "TT003"
                         else f"Weak assertion ({ast.unparse(sub)}) verifies shape/truthiness, not business values"
                     )
-                    emit(
-                        TestFinding(
-                            code=kind,
-                            severity="high",
-                            category="vacuous_assertion" if kind == "TT003" else "weak_assertion",
-                            file_path=file_path,
-                            line=sub.lineno,
-                            test_name=tname,
-                            message=msg,
-                            suggestion="Assert exact expected business fields (amount, status, state).",
-                        )
+                    finding = TestFinding(
+                        code=kind,
+                        severity="high",
+                        category="vacuous_assertion" if kind == "TT003" else "weak_assertion",
+                        file_path=file_path,
+                        line=sub.lineno,
+                        test_name=tname,
+                        message=msg,
+                        suggestion="Assert exact expected business fields (amount, status, state).",
                     )
+                    if shallow:
+                        pending.append(finding)
+                    else:
+                        emit(finding)
                 else:
                     real_asserts += 1
             elif isinstance(sub, ast.Call):
@@ -277,6 +311,11 @@ def analyze_source(source: str, file_path: str = "<string>") -> tuple[int, list[
                             suggestion="Assert specific expected exceptions with pytest.raises / assertRaises.",
                         )
                     )
+
+        # A later assertion may check the actual elements or response fields.
+        if real_asserts == 0:
+            for finding in pending:
+                emit(finding)
 
         if real_asserts == 0 and weak_asserts == 0:
             emit(

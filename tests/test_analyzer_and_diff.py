@@ -51,6 +51,48 @@ def test_clone_two():
 
 
 class TestAnalyzerAndDiff(unittest.TestCase):
+    def test_only_checks_nonempty_or_rendered_text(self) -> None:
+        code = '''
+def test_size():
+    assert len(rows) > 0
+
+def test_response():
+    assert "ok" in str(response).lower()
+    assert "200" in repr(response)
+'''
+        _, findings, _ = analyze_source(code)
+        self.assertEqual([(f.code, f.line) for f in findings], [("TT002", 3), ("TT002", 6), ("TT002", 7)])
+
+    def test_deliberate_size_and_content_checks(self) -> None:
+        code = '''
+def test_size():
+    assert len(rows) == 2
+    assert len(rows) > 1
+
+def test_content():
+    assert len(rows) > 0
+    assert rows[0].name == "Ada"
+
+def test_response():
+    self.assertEqual(response.status_code, 200)
+    assert "ok" in str(response).lower()
+
+def test_text():
+    assert "ok" in response.text
+    assert repr(response) == "OK"
+'''
+        _, findings, _ = analyze_source(code)
+        self.assertEqual(findings, [])
+
+    def test_intentional_nonempty_smoke_check(self) -> None:
+        code = '''
+def test_any_result():
+    assert len(rows) > 0  # testtruth: ignore[TT002] - any result satisfies the contract
+'''
+        _, findings, suppressed = analyze_source(code)
+        self.assertEqual(findings, [])
+        self.assertEqual([f.code for f in suppressed], ["TT002"])
+
     def test_detects_all_seven_ast_anti_patterns(self) -> None:
         count, findings, _ = analyze_source(WEAK_SAMPLE, "sample.py")
         self.assertEqual(count, 8)
